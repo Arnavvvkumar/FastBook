@@ -147,7 +147,28 @@ public:
         return asks_.begin()->first;
     }
 
+    // Read-only depth ladder for display purposes (e.g. a UI showing the
+    // top N levels on each side) -- not used by matching itself.
+    std::vector<std::pair<Price, Quantity>> topBids(int count) const {
+        return topLevels(bids_, count);
+    }
+
+    std::vector<std::pair<Price, Quantity>> topAsks(int count) const {
+        return topLevels(asks_, count);
+    }
+
 private:
+    template <typename LevelsMap>
+    static std::vector<std::pair<Price, Quantity>> topLevels(const LevelsMap& levels, int count) {
+        std::vector<std::pair<Price, Quantity>> result;
+        for (const auto& [price, level] : levels) {
+            if (static_cast<int>(result.size()) >= count) break;
+            result.emplace_back(price, level.totalQuantity());
+        }
+        return result;
+    }
+
+
     // Limit and IOC use the exact same crossing rule (only match at the
     // order's price or better) -- they differ only in what their caller does
     // with any quantity left over, not in how matching itself works.

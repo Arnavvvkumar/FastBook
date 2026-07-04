@@ -5,3 +5,5 @@ out/
 *.pdb
 CMakeFiles/
 CMakeCache.txt
+wasm/fastbook.js
+wasm/fastbook.wasm

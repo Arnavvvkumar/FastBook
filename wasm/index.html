@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FastBook — live order book (WASM)</title>
+<style>
+  body {
+    font-family: -apple-system, Segoe UI, Arial, sans-serif;
+    background: #0f1115;
+    color: #e6e6e6;
+    max-width: 900px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+  }
+  h1 { font-size: 1.4rem; margin-bottom: 0.2rem; }
+  p.sub { color: #9aa0a6; margin-top: 0; }
+  .panel {
+    background: #1a1d24;
+    border: 1px solid #2a2e37;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+  form { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  label { font-size: 0.85rem; color: #9aa0a6; }
+  select, input, button {
+    background: #0f1115;
+    color: #e6e6e6;
+    border: 1px solid #2a2e37;
+    border-radius: 4px;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.9rem;
+  }
+  button {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: white;
+    cursor: pointer;
+  }
+  button:hover { background: #1d4ed8; }
+  .book { display: flex; gap: 1rem; }
+  .side { flex: 1; }
+  .side h3 { font-size: 0.9rem; margin: 0 0 0.4rem; }
+  .bids h3 { color: #4ade80; }
+  .asks h3 { color: #f87171; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td, th { padding: 0.25rem 0.5rem; text-align: right; font-size: 0.85rem; }
+  th { color: #9aa0a6; font-weight: 400; border-bottom: 1px solid #2a2e37; }
+  #log { font-size: 0.85rem; color: #9aa0a6; white-space: pre-wrap; max-height: 150px; overflow-y: auto; }
+  .hint { font-size: 0.8rem; color: #6b7280; }
+</style>
+</head>
+<body>
+  <h1>FastBook</h1>
+  <p class="sub">
+    The real C++ matching engine, compiled to WebAssembly and running in
+    your browser right now — not a simulation.
+    <a href="https://github.com/Arnavvvkumar/FastBook" style="color:#60a5fa">Source</a>
+  </p>
+
+  <div class="panel">
+    <form id="order-form">
+      <div>
+        <label>Side</label><br>
+        <select id="side"><option value="0">Buy</option><option value="1">Sell</option></select>
+      </div>
+      <div>
+        <label>Type</label><br>
+        <select id="type">
+          <option value="0">Limit</option>
+          <option value="1">Market</option>
+          <option value="2">IOC</option>
+          <option value="3">FOK</option>
+        </select>
+      </div>
+      <div>
+        <label>Price</label><br>
+        <input id="price" type="number" value="10000" step="1">
+      </div>
+      <div>
+        <label>Quantity</label><br>
+        <input id="qty" type="number" value="5" step="1">
+      </div>
+      <div>
+        <label>Client ID</label><br>
+        <input id="client" type="number" value="1" step="1">
+      </div>
+      <div>
+        <button type="submit">Submit order</button>
+      </div>
+    </form>
+    <p class="hint">Same client ID as a resting order triggers self-trade prevention (Phase 2).</p>
+  </div>
+
+  <div class="panel book">
+    <div class="side bids">
+      <h3>Bids</h3>
+      <table><thead><tr><th>Price</th><th>Qty</th></tr></thead><tbody id="bids-body"></tbody></table>
+    </div>
+    <div class="side asks">
+      <h3>Asks</h3>
+      <table><thead><tr><th>Price</th><th>Qty</th></tr></thead><tbody id="asks-body"></tbody></table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div id="log"></div>
+  </div>
+
+<script src="fastbook.js"></script>
+<script>
+let book;
+let nextOrderId = 1;
+
+function log(msg) {
+  const el = document.getElementById('log');
+  el.textContent = msg + '\n' + el.textContent;
+}
+
+function renderRows(bodyId, levels) {
+  const body = document.getElementById(bodyId);
+  body.innerHTML = '';
+  for (let i = 0; i < levels.size(); i++) {
+    const level = levels.get(i);
+    const row = document.createElement('tr');
+    row.innerHTML = `<td>${level.price.toLocaleString()}</td><td>${level.quantity.toLocaleString()}</td>`;
+    body.appendChild(row);
+  }
+}
+
+function refreshBook() {
+  renderRows('bids-body', book.topBids(10));
+  renderRows('asks-body', book.topAsks(10));
+}
+
+createFastBookModule().then((module) => {
+  book = new module.OrderBook();
+  log('FastBook WASM module loaded. Book is empty -- submit an order to seed it.');
+  refreshBook();
+
+  document.getElementById('order-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const side = parseInt(document.getElementById('side').value, 10);
+    const type = parseInt(document.getElementById('type').value, 10);
+    const price = parseFloat(document.getElementById('price').value);
+    const qty = parseFloat(document.getElementById('qty').value);
+    const clientId = parseFloat(document.getElementById('client').value);
+    const orderId = nextOrderId++;
+
+    const result = book.submit(side, type, price, qty, clientId, orderId);
+    const sideLabel = side === 0 ? 'BUY' : 'SELL';
+    const typeLabel = ['Limit', 'Market', 'IOC', 'FOK'][type];
+    log(`#${orderId} ${sideLabel} ${qty} @ ${price} (${typeLabel}) -> ` +
+        `${result.tradeCount} trade(s), ${result.totalFilled} filled`);
+    refreshBook();
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+name: Deploy WASM demo to Pages
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git
+          cd emsdk
+          ./emsdk install latest
+          ./emsdk activate latest
+
+      - name: Build WASM module
+        run: |
+          source emsdk/emsdk_env.sh
+          mkdir -p _site
+          emcc wasm/bindings.cpp -Iinclude -lembind -O2 -std=c++20 \
+            -s MODULARIZE=1 -s EXPORT_NAME=createFastBookModule -s ENVIRONMENT=web \
+            -o _site/fastbook.js
+          cp wasm/index.html _site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
