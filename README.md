@@ -6,6 +6,10 @@ systems interview prep — see [docs/DESIGN.md](docs/DESIGN.md) for the
 reasoning behind every non-obvious decision, and the "known limitations"
 section below for what's deliberately not production-grade yet.
 
+**[Live interactive demo](https://arnavvvkumar.github.io/FastBook/)** — the
+real C++ matching engine compiled to WebAssembly, running in your browser.
+Submit orders and watch the book update live ([source](wasm/)).
+
 ## Benchmark results
 
 **Methodology:** 15 independent trials. Each trial replays the same 20,000
